@@ -11,6 +11,7 @@ This repository contains the server-side foundation for the Vilio mobile applica
 - **Django REST Framework** – API development
 - **PostgreSQL** – relational database
 - **django-environ** – environment variable configuration
+- **django-cors-headers** – browser cross-origin request handling
 - **Psycopg 3** – PostgreSQL database adapter
 
 See [requirements.txt](requirements.txt) for the complete dependency list.
@@ -96,6 +97,12 @@ Open `.env` and replace the placeholder values. For local development, it should
 DJANGO_SECRET_KEY=replace-with-a-long-random-secret
 DJANGO_DEBUG=True
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+DJANGO_TIME_ZONE=UTC
+DJANGO_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+DJANGO_SECURE_SSL_REDIRECT=False
+DJANGO_SESSION_COOKIE_SECURE=False
+DJANGO_CSRF_COOKIE_SECURE=False
+DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 DB_NAME=vilio_db
 DB_USER=vilio_user
@@ -103,6 +110,10 @@ DB_PASSWORD=your_local_password
 DB_HOST=localhost
 DB_PORT=5432
 ```
+
+The CORS and CSRF origin values must match the exact scheme, host, and port used by your browser-based client. Change the example ports if your web development server uses a different port. Do not add a trailing slash to an origin.
+
+For a Flutter mobile application, browser CORS restrictions generally do not apply to native requests. CORS is relevant when the API is accessed from Flutter Web or another browser-based client.
 
 Use the same database username and password that you configure in PostgreSQL. Keep your real `.env` file private. It must never be committed to Git.
 
@@ -185,14 +196,24 @@ A successful response uses Vilio's standard response envelope:
 
 | Variable | Purpose |
 |---|---|
-| `DJANGO_SECRET_KEY` | Secret key used by Django |
+| `DJANGO_SECRET_KEY` | Secret key used by Django; required |
 | `DJANGO_DEBUG` | Enables or disables Django debug mode |
-| `DJANGO_ALLOWED_HOSTS` | Comma-separated list of allowed host names |
-| `DB_NAME` | PostgreSQL database name |
-| `DB_USER` | PostgreSQL username |
-| `DB_PASSWORD` | Password for the PostgreSQL user |
-| `DB_HOST` | PostgreSQL server host |
-| `DB_PORT` | PostgreSQL server port |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated list of allowed host names; required when debug is disabled |
+| `DJANGO_TIME_ZONE` | Django timezone; defaults to `UTC` |
+| `DJANGO_CORS_ALLOWED_ORIGINS` | Comma-separated list of browser origins allowed to access the API |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated list of origins trusted by Django CSRF protection |
+| `DJANGO_SECURE_SSL_REDIRECT` | Redirects HTTP requests to HTTPS; defaults to enabled when debug is disabled |
+| `DJANGO_SESSION_COOKIE_SECURE` | Sends session cookies only over HTTPS; defaults to enabled when debug is disabled |
+| `DJANGO_CSRF_COOKIE_SECURE` | Sends CSRF cookies only over HTTPS; defaults to enabled when debug is disabled |
+| `DB_NAME` | PostgreSQL database name; required |
+| `DB_USER` | PostgreSQL username; required |
+| `DB_PASSWORD` | Password for the PostgreSQL user; required |
+| `DB_HOST` | PostgreSQL server host; defaults to `localhost` |
+| `DB_PORT` | PostgreSQL server port; defaults to `5432` |
+
+Django reads these values from the local `.env` file during development. In production, provide them through the deployment platform's environment-variable or secret-management configuration.
+
+When `DJANGO_DEBUG=False`, Django requires at least one value in `DJANGO_ALLOWED_HOSTS`. The secret key and PostgreSQL name, user, and password are required in every environment. Missing required values cause configuration to fail instead of silently using insecure defaults.
 
 ## Useful development commands
 
@@ -225,7 +246,11 @@ python manage.py test
 - Never commit `.env`, passwords, secret keys, or production credentials.
 - Use `.env.example` only as a template; it must contain placeholders, not real secrets.
 - Do not use Django debug mode in production.
-- Configure production hosts, database credentials, and secret values through the deployment environment.
+- In production, serve the API over HTTPS and keep the secure SSL redirect, session-cookie, and CSRF-cookie settings enabled. They default to enabled when `DJANGO_DEBUG=False`.
+- For local HTTP development, leave those three settings disabled; enable them when the deployed site is correctly configured for HTTPS.
+- Set explicit production host names in `DJANGO_ALLOWED_HOSTS`.
+- Keep CORS origins restricted to trusted browser-based clients; do not enable all origins by default.
+- Configure production database credentials and secret values through the deployment environment.
 
 ## Project status
 
