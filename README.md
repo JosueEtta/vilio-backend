@@ -99,6 +99,9 @@ DJANGO_DEBUG=True
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
 DJANGO_TIME_ZONE=UTC
 DJANGO_CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+DJANGO_SECURE_SSL_REDIRECT=False
+DJANGO_SESSION_COOKIE_SECURE=False
+DJANGO_CSRF_COOKIE_SECURE=False
 DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
 DB_NAME=vilio_db
@@ -199,6 +202,9 @@ A successful response uses Vilio's standard response envelope:
 | `DJANGO_TIME_ZONE` | Django timezone; defaults to `UTC` |
 | `DJANGO_CORS_ALLOWED_ORIGINS` | Comma-separated list of browser origins allowed to access the API |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Comma-separated list of origins trusted by Django CSRF protection |
+| `DJANGO_SECURE_SSL_REDIRECT` | Redirects HTTP requests to HTTPS; defaults to enabled when debug is disabled |
+| `DJANGO_SESSION_COOKIE_SECURE` | Sends session cookies only over HTTPS; defaults to enabled when debug is disabled |
+| `DJANGO_CSRF_COOKIE_SECURE` | Sends CSRF cookies only over HTTPS; defaults to enabled when debug is disabled |
 | `DB_NAME` | PostgreSQL database name; required |
 | `DB_USER` | PostgreSQL username; required |
 | `DB_PASSWORD` | Password for the PostgreSQL user; required |
@@ -240,6 +246,8 @@ python manage.py test
 - Never commit `.env`, passwords, secret keys, or production credentials.
 - Use `.env.example` only as a template; it must contain placeholders, not real secrets.
 - Do not use Django debug mode in production.
+- In production, serve the API over HTTPS and keep the secure SSL redirect, session-cookie, and CSRF-cookie settings enabled. They default to enabled when `DJANGO_DEBUG=False`.
+- For local HTTP development, leave those three settings disabled; enable them when the deployed site is correctly configured for HTTPS.
 - Set explicit production host names in `DJANGO_ALLOWED_HOSTS`.
 - Keep CORS origins restricted to trusted browser-based clients; do not enable all origins by default.
 - Configure production database credentials and secret values through the deployment environment.
