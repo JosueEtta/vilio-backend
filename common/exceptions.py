@@ -2,7 +2,6 @@ import logging
 from collections.abc import Mapping
 
 from rest_framework import exceptions, status
-from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
 from common.error_codes import ErrorCode
@@ -12,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 def _error_messages(detail, field=None):
-    """Convert DRF's nested error details into a flat list of readable errors."""
+    """Flatten DRF error details into readable message entries."""
     messages = []
 
     if isinstance(detail, Mapping):
@@ -32,7 +31,7 @@ def _error_messages(detail, field=None):
 
 
 def _error_code(exc, response):
-    """Choose a stable Vilio error code while preserving DRF's HTTP status."""
+    """Map known DRF exceptions to stable Vilio error codes."""
     if isinstance(exc, exceptions.ValidationError):
         return ErrorCode.VALIDATION_ERROR
     if isinstance(exc, (exceptions.NotAuthenticated, exceptions.AuthenticationFailed)):
@@ -54,15 +53,15 @@ def _error_code(exc, response):
 
 def vilio_exception_handler(exc, context):
     """
-    Convert DRF exceptions and unexpected view exceptions to Vilio's API envelope.
+    Return API exceptions in Vilio's standard response envelope.
 
-    Unexpected exceptions are logged server-side and returned with a generic
-    message so implementation details are never exposed to API clients.
+    Unexpected exceptions are logged server-side and receive a generic 500
+    response so internal implementation details are not exposed to clients.
     """
     response = drf_exception_handler(exc, context)
 
     if response is None:
-        logger.exception(
+        logger.error(
             "Unhandled exception while processing an API request",
             exc_info=(type(exc), exc, exc.__traceback__),
         )
@@ -72,9 +71,8 @@ def vilio_exception_handler(exc, context):
             error_code=ErrorCode.INTERNAL_ERROR,
         )
 
-    messages = _error_messages(response.data)
     return error_response(
-        messages,
+        _error_messages(response.data),
         status_code=response.status_code,
         error_code=_error_code(exc, response),
     )
