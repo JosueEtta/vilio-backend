@@ -146,3 +146,64 @@ class VilioExceptionHandlerTests(SimpleTestCase):
         self.assertEqual(response.status_code, status.HTTP_500_INTERNAL_SERVER_ERROR)
         self.assertEqual(response.data["result"][0]["code"], ErrorCode.INTERNAL_ERROR)
         self.assertNotIn("database password", str(response.data))
+
+
+class VilioPaginationTests(SimpleTestCase):
+    def _paginate(self, query_params=None, item_count=30):
+        from rest_framework.request import Request
+        from rest_framework.test import APIRequestFactory
+
+        from common.pagination import VilioPagination
+
+        raw_request = APIRequestFactory().get("/books/", data=query_params or {})
+        request = Request(raw_request)
+        paginator = VilioPagination()
+        items = [{"id": item_id} for item_id in range(1, item_count + 1)]
+        page = paginator.paginate_queryset(items, request)
+        return paginator, page
+
+    def test_default_page_size_is_25(self):
+        _, page = self._paginate()
+        self.assertEqual(len(page), 25)
+
+    def test_client_can_request_a_smaller_page_size(self):
+        _, page = self._paginate({"page_size": 10})
+        self.assertEqual(len(page), 10)
+
+    def test_requested_page_size_is_capped_at_25(self):
+        _, page = self._paginate({"page_size": 100})
+        self.assertEqual(len(page), 25)
+
+    def test_paginated_response_uses_approved_envelope(self):
+        paginator, page = self._paginate()
+        response = paginator.get_paginated_response(page)
+
+        self.assertEqual(
+            response.data["status"],
+            "success",
+        )
+        self.assertEqual(len(response.data["result"]), 1)
+        data = response.data["result"][0]["data"]
+        self.assertEqual(data["count"], 30)
+        self.assertEqual(len(data["items"]), 25)
+        self.assertIsNone(data["previous"])
+        self.assertEqual(data["next"], "?page=2")
+
+    def test_second_page_has_previous_link(self):
+        from rest_framework.request import Request
+        from rest_framework.test import APIRequestFactory
+
+        from common.pagination import VilioPagination
+
+        raw_request = APIRequestFactory().get("/books/", {"page": 2})
+        paginator = VilioPagination()
+        page = paginator.paginate_queryset(
+            [{"id": item_id} for item_id in range(1, 31)],
+            Request(raw_request),
+        )
+        response = paginator.get_paginated_response(page)
+        data = response.data["result"][0]["data"]
+
+        self.assertEqual(len(data["items"]), 5)
+        self.assertEqual(data["previous"], "?page=1")
+        self.assertIsNone(data["next"])
