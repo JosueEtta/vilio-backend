@@ -82,7 +82,11 @@ SECURE_SSL_REDIRECT = env.bool('DJANGO_SECURE_SSL_REDIRECT', default=not DEBUG)
 SESSION_COOKIE_SECURE = env.bool('DJANGO_SESSION_COOKIE_SECURE', default=not DEBUG)
 CSRF_COOKIE_SECURE = env.bool('DJANGO_CSRF_COOKIE_SECURE', default=not DEBUG)
 
-REST_FRAMEWORK = {\n    'EXCEPTION_HANDLER': 'common.exceptions.vilio_exception_handler',\n}\n\nROOT_URLCONF = 'config.urls'
+REST_FRAMEWORK = {
+    'EXCEPTION_HANDLER': 'common.exceptions.vilio_exception_handler',
+}
+
+ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
     {
