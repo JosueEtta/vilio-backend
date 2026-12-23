@@ -1,11 +1,20 @@
+from typing import Any
+
+from rest_framework import status
 from rest_framework.response import Response
 
 
-def api_response(success, result=None, status_code=200):
+def api_response(
+    success: bool,
+    result: Any = None,
+    status_code: int = status.HTTP_200_OK,
+) -> Response:
     """
-    Standard response format for all Vilio API endpoints.
-    """
+    Build a response using Vilio's approved API response envelope.
 
+    A single result item is wrapped in a list so the response structure
+    remains consistent for both single objects and collections.
+    """
     if result is None:
         result = []
 
@@ -15,9 +24,33 @@ def api_response(success, result=None, status_code=200):
     return Response(
         {
             "status": {
-                "success": success
+                "success": success,
             },
-            "result": result
+            "result": result,
         },
-        status=status_code
+        status=status_code,
+    )
+
+
+def success_response(
+    result: Any = None,
+    status_code: int = status.HTTP_200_OK,
+) -> Response:
+    """Build a successful Vilio API response."""
+    return api_response(
+        success=True,
+        result=result,
+        status_code=status_code,
+    )
+
+
+def error_response(
+    result: Any = None,
+    status_code: int = status.HTTP_400_BAD_REQUEST,
+) -> Response:
+    """Build a failed Vilio API response."""
+    return api_response(
+        success=False,
+        result=result,
+        status_code=status_code,
     )
