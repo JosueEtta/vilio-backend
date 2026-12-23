@@ -20,7 +20,13 @@ class VilioPagination(PageNumberPagination):
             return None
 
         query = urlsplit(link).query
-        return f"?{query}" if query else None
+
+        # DRF omits the page parameter when the link points to page 1.
+        # Keep the previous link usable by the client.
+        if not query:
+            return "?page=1"
+
+        return f"?{query}"
 
     def get_paginated_response(self, data):
         return Response(
