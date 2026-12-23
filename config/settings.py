@@ -84,6 +84,7 @@ CSRF_COOKIE_SECURE = env.bool('DJANGO_CSRF_COOKIE_SECURE', default=not DEBUG)
 
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'common.exceptions.vilio_exception_handler',
+    'DEFAULT_PAGINATION_CLASS': 'common.pagination.VilioPagination',
 }
 
 ROOT_URLCONF = 'config.urls'
