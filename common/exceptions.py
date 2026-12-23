@@ -10,24 +10,16 @@ from common.response import error_response
 logger = logging.getLogger(__name__)
 
 
-def _error_messages(detail, field=None):
-    """Flatten DRF error details into readable message entries."""
-    messages = []
-
+def _normalize_details(detail):
+    """Convert nested DRF error details into ordinary JSON-compatible values."""
     if isinstance(detail, Mapping):
-        for key, value in detail.items():
-            nested_field = f"{field}.{key}" if field else str(key)
-            messages.extend(_error_messages(value, nested_field))
-    elif isinstance(detail, (list, tuple)):
-        for value in detail:
-            messages.extend(_error_messages(value, field))
-    else:
-        item = {"message": str(detail)}
-        if field:
-            item["field"] = field
-        messages.append(item)
-
-    return messages
+        return {
+            str(key): _normalize_details(value)
+            for key, value in detail.items()
+        }
+    if isinstance(detail, (list, tuple)):
+        return [_normalize_details(value) for value in detail]
+    return str(detail)
 
 
 def _error_code(exc, response):
@@ -52,12 +44,7 @@ def _error_code(exc, response):
 
 
 def vilio_exception_handler(exc, context):
-    """
-    Return API exceptions in Vilio's standard response envelope.
-
-    Unexpected exceptions are logged server-side and receive a generic 500
-    response so internal implementation details are not exposed to clients.
-    """
+    """Format handled and unexpected API exceptions using Vilio's response contract."""
     response = drf_exception_handler(exc, context)
 
     if response is None:
@@ -66,13 +53,22 @@ def vilio_exception_handler(exc, context):
             exc_info=(type(exc), exc, exc.__traceback__),
         )
         return error_response(
-            {"message": "An unexpected server error occurred."},
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            message="An unexpected server error occurred.",
             error_code=ErrorCode.INTERNAL_ERROR,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
+    if isinstance(exc, exceptions.ValidationError):
+        message = "The submitted data is invalid."
+        details = _normalize_details(response.data)
+    else:
+        raw_detail = response.data.get("detail") if isinstance(response.data, Mapping) else None
+        message = str(raw_detail) if raw_detail is not None else "The request could not be completed."
+        details = {}
+
     return error_response(
-        _error_messages(response.data),
-        status_code=response.status_code,
+        message=message,
         error_code=_error_code(exc, response),
+        details=details,
+        status_code=response.status_code,
     )
