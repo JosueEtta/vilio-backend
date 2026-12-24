@@ -17,20 +17,13 @@ from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-
 env = environ.Env()
 environ.Env.read_env(BASE_DIR / '.env')
 
-
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = env('DJANGO_SECRET_KEY')
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool('DJANGO_DEBUG', default=False)
-
 ALLOWED_HOSTS = env.list('DJANGO_ALLOWED_HOSTS', default=[])
 
 # A production deployment must explicitly define its allowed host names.
@@ -38,9 +31,6 @@ if not DEBUG and not ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         'DJANGO_ALLOWED_HOSTS must contain at least one host when DJANGO_DEBUG is False.'
     )
-
-
-# Application definition
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -51,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'corsheaders',
     'rest_framework',
+    'drf_spectacular',
     'books',
     'users',
     'drm',
@@ -70,14 +61,11 @@ MIDDLEWARE = [
 ]
 
 # Browser origins allowed to make cross-origin requests to the API.
-# Keep this list explicit; do not allow every origin by default.
 CORS_ALLOWED_ORIGINS = env.list('DJANGO_CORS_ALLOWED_ORIGINS', default=[])
-
 # Origins trusted to make unsafe requests protected by Django's CSRF checks.
 CSRF_TRUSTED_ORIGINS = env.list('DJANGO_CSRF_TRUSTED_ORIGINS', default=[])
 
 # Production security defaults are enabled when DEBUG is False.
-# These values can be overridden through environment variables when necessary.
 SECURE_SSL_REDIRECT = env.bool('DJANGO_SECURE_SSL_REDIRECT', default=not DEBUG)
 SESSION_COOKIE_SECURE = env.bool('DJANGO_SESSION_COOKIE_SECURE', default=not DEBUG)
 CSRF_COOKIE_SECURE = env.bool('DJANGO_CSRF_COOKIE_SECURE', default=not DEBUG)
@@ -85,6 +73,49 @@ CSRF_COOKIE_SECURE = env.bool('DJANGO_CSRF_COOKIE_SECURE', default=not DEBUG)
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'common.exceptions.vilio_exception_handler',
     'DEFAULT_PAGINATION_CLASS': 'common.pagination.VilioPagination',
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Vilio API',
+    'DESCRIPTION': """
+API documentation for the Vilio digital book platform.
+
+## Response format
+
+Successful API responses use a top-level `status` value of `success`
+and a `result` array. Each success result item contains a `message`
+and a `data` value.
+
+Failed API responses use a top-level `status` value of `failure`
+and a `result` array. Each error result item contains a `message`,
+a stable machine-readable `code`, and a `details` object.
+
+## Pagination
+
+Paginated list responses place pagination information inside
+`result[0].data`. The object contains `count`, `next`, `previous`,
+and `items`. The default page size is 25 and the maximum page size is 25.
+Clients can use the `page` and `page_size` query parameters.
+
+## Error codes
+
+The API uses stable error codes including AUTHENTICATION_REQUIRED,
+INVALID_CREDENTIALS, ACCOUNT_NOT_VERIFIED, ACCOUNT_INACTIVE,
+PERMISSION_DENIED, RESOURCE_NOT_FOUND, DUPLICATE_RESOURCE,
+INVALID_STATE_TRANSITION, OWNERSHIP_REQUIRED, EDITION_UNAVAILABLE,
+DEVICE_LIMIT_REACHED, DEVICE_NOT_REGISTERED, PAYMENT_PENDING,
+PAYMENT_VERIFICATION_FAILED, IDEMPOTENCY_CONFLICT,
+FILE_PROTECTION_FAILED, UNSUPPORTED_FILE_FORMAT, RATE_LIMITED,
+VALIDATION_ERROR, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE,
+and INTERNAL_ERROR.
+
+The actual authentication requirements are specified on individual
+operations as those endpoints are implemented.
+""",
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'COMPONENT_SPLIT_REQUEST': True,
 }
 
 ROOT_URLCONF = 'config.urls'
@@ -106,9 +137,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-
-# Database
-# PostgreSQL connection settings are provided through the local .env file.
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
@@ -120,47 +148,19 @@ DATABASES = {
     }
 }
 
-
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
-
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-
-# Internationalization
-# https://docs.djangoproject.com/en/6.1/topics/i18n/
-
 LANGUAGE_CODE = 'en-us'
-
-# Keep timestamps stored consistently; clients can display them in local time.
 TIME_ZONE = env('DJANGO_TIME_ZONE', default='UTC')
-
 USE_I18N = True
-
 USE_TZ = True
 
-
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
-
 STATIC_URL = 'static/'
-
-
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 MAILERS = {
     'default': {
