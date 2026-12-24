@@ -116,6 +116,83 @@ operations as those endpoints are implemented.
     'VERSION': '1.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,
+    'APPEND_COMPONENTS': {
+        'schemas': {
+            'VilioSuccessResponse': {
+                'type': 'object',
+                'required': ['status', 'result'],
+                'properties': {
+                    'status': {'type': 'string', 'enum': ['success']},
+                    'result': {
+                        'type': 'array',
+                        'items': {
+                            'type': 'object',
+                            'required': ['message', 'data'],
+                            'properties': {
+                                'message': {'type': 'string'},
+                                'data': {'type': 'object', 'additionalProperties': True},
+                            },
+                        },
+                    },
+                },
+            },
+            'VilioErrorResponse': {
+                'type': 'object',
+                'required': ['status', 'result'],
+                'properties': {
+                    'status': {'type': 'string', 'enum': ['failure']},
+                    'result': {
+                        'type': 'array',
+                        'items': {
+                            'type': 'object',
+                            'required': ['message', 'code', 'details'],
+                            'properties': {
+                                'message': {'type': 'string'},
+                                'code': {
+                                    'type': 'string',
+                                    'enum': [
+                                        'AUTHENTICATION_REQUIRED',
+                                        'INVALID_CREDENTIALS',
+                                        'ACCOUNT_NOT_VERIFIED',
+                                        'ACCOUNT_INACTIVE',
+                                        'PERMISSION_DENIED',
+                                        'RESOURCE_NOT_FOUND',
+                                        'DUPLICATE_RESOURCE',
+                                        'INVALID_STATE_TRANSITION',
+                                        'OWNERSHIP_REQUIRED',
+                                        'EDITION_UNAVAILABLE',
+                                        'DEVICE_LIMIT_REACHED',
+                                        'DEVICE_NOT_REGISTERED',
+                                        'PAYMENT_PENDING',
+                                        'PAYMENT_VERIFICATION_FAILED',
+                                        'IDEMPOTENCY_CONFLICT',
+                                        'FILE_PROTECTION_FAILED',
+                                        'UNSUPPORTED_FILE_FORMAT',
+                                        'RATE_LIMITED',
+                                        'VALIDATION_ERROR',
+                                        'METHOD_NOT_ALLOWED',
+                                        'UNSUPPORTED_MEDIA_TYPE',
+                                        'INTERNAL_ERROR',
+                                    ],
+                                },
+                                'details': {'type': 'object', 'additionalProperties': True},
+                            },
+                        },
+                    },
+                },
+            },
+            'VilioPaginatedData': {
+                'type': 'object',
+                'required': ['count', 'next', 'previous', 'items'],
+                'properties': {
+                    'count': {'type': 'integer', 'minimum': 0},
+                    'next': {'type': 'string', 'nullable': True},
+                    'previous': {'type': 'string', 'nullable': True},
+                    'items': {'type': 'array', 'items': {'type': 'object'}},
+                },
+            },
+        },
+    },
 }
 
 ROOT_URLCONF = 'config.urls'
