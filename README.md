@@ -177,20 +177,163 @@ With the development server running, test it from another terminal:
 curl -H "Accept: application/json" http://127.0.0.1:8000/api/health/
 ```
 
-A successful response uses Vilio's standard response envelope:
+A successful response follows the approved Vilio response format:
 
 ```json
 {
-  "status": {
-    "success": true
-  },
+  "status": "success",
   "result": [
     {
-      "message": "Vilio API is running"
+      "message": "Vilio API is running.",
+      "data": {}
     }
   ]
 }
 ```
+
+## API response format
+
+All API responses use a consistent top-level structure with a `status` string and a `result` array.
+
+### Successful response
+
+The top-level `status` is `"success"`. Each result item contains a human-readable `message` and a `data` value.
+
+```json
+{
+  "status": "success",
+  "result": [
+    {
+      "message": "Book retrieved successfully",
+      "data": {
+        "id": 42,
+        "title": "Introduction to Python"
+      }
+    }
+  ]
+}
+```
+
+### Failed response
+
+The top-level `status` is `"failure"`. Each error result item contains a `message`, a stable machine-readable `code`, and a `details` object when additional information is available.
+
+```json
+{
+  "status": "failure",
+  "result": [
+    {
+      "message": "You do not own this edition",
+      "code": "OWNERSHIP_REQUIRED",
+      "details": {}
+    }
+  ]
+}
+```
+
+Use the HTTP status code together with the response body. Client applications should use the error `code` for programmatic decisions rather than relying on the wording of the `message`.
+
+### Error codes
+
+The shared API error code definitions currently include:
+
+| Code | Meaning |
+|---|---|
+| `AUTHENTICATION_REQUIRED` | Authentication is missing or invalid |
+| `INVALID_CREDENTIALS` | Supplied login credentials are invalid |
+| `ACCOUNT_NOT_VERIFIED` | The account has not been verified |
+| `ACCOUNT_INACTIVE` | The account is inactive |
+| `PERMISSION_DENIED` | The user does not have permission |
+| `RESOURCE_NOT_FOUND` | The requested resource was not found |
+| `DUPLICATE_RESOURCE` | The request conflicts with an existing resource |
+| `INVALID_STATE_TRANSITION` | The requested state change is not allowed |
+| `OWNERSHIP_REQUIRED` | The user does not own the requested resource |
+| `EDITION_UNAVAILABLE` | The requested edition is unavailable |
+| `DEVICE_LIMIT_REACHED` | The account has reached its device limit |
+| `DEVICE_NOT_REGISTERED` | The device is not registered |
+| `PAYMENT_PENDING` | The payment is still pending |
+| `PAYMENT_VERIFICATION_FAILED` | Payment verification failed |
+| `IDEMPOTENCY_CONFLICT` | The idempotency key conflicts with another request |
+| `FILE_PROTECTION_FAILED` | File protection could not be completed |
+| `UNSUPPORTED_FILE_FORMAT` | The file format is not supported |
+| `RATE_LIMITED` | The request was rate limited |
+| `VALIDATION_ERROR` | One or more submitted values are invalid |
+| `METHOD_NOT_ALLOWED` | The HTTP method is not supported by the endpoint |
+| `UNSUPPORTED_MEDIA_TYPE` | The request content type is not supported |
+| `INTERNAL_ERROR` | An unexpected server error occurred |
+
+These are the shared error codes defined by the current backend foundation. Individual business endpoints will use the relevant codes as they are implemented.
+
+## Pagination
+
+The shared pagination class uses page-number pagination. Its current configuration is:
+
+- Default page size: **25 records**.
+- Maximum page size: **25 records**.
+- Query parameters: `page` and `page_size`.
+- The page-size limit is controlled by the `PAGE_SIZE` constant in `common/pagination.py`.
+
+A paginated response places its pagination information inside `result[0].data`:
+
+```json
+{
+  "status": "success",
+  "result": [
+    {
+      "data": {
+        "count": 38,
+        "next": "?page=2",
+        "previous": null,
+        "items": []
+      }
+    }
+  ]
+}
+```
+
+- `count` is the total number of matching records.
+- `next` is the relative query for the next page, or `null` when there is no next page.
+- `previous` is the relative query for the previous page, or `null` when there is no previous page.
+- `items` contains the records on the current page.
+
+Clients must make another request using the `next` value to retrieve the next page; the API does not fetch it automatically. The shared pagination class is applied to DRF list views that use the pagination system. It does not turn every endpoint into a paginated endpoint.
+
+## OpenAPI documentation
+
+The project uses **drf-spectacular** to generate an OpenAPI schema and provide two browser-based documentation interfaces.
+
+With the development server running, open:
+
+| URL | Purpose |
+|---|---|
+| `http://127.0.0.1:8000/api/schema/` | Machine-readable OpenAPI schema |
+| `http://127.0.0.1:8000/api/docs/` | Swagger UI, for browsing and trying documented operations |
+| `http://127.0.0.1:8000/api/redoc/` | ReDoc, for reading the API documentation |
+
+At this stage, the health check is the documented API operation. As business endpoints are implemented, their request parameters, authentication requirements, success responses, and error responses should be added to the schema.
+
+### Generate and validate the schema
+
+Run these commands from the directory containing `manage.py`:
+
+Generate the schema file:
+
+```bash
+python manage.py spectacular --file schema.yml
+```
+
+Generate the schema and validate it:
+
+```bash
+python manage.py spectacular --file schema.yml --validate
+```
+
+The validator reports schema errors and warnings. Warnings do not necessarily prevent schema generation, but should be reviewed.
+
+### Authentication documentation
+
+Authentication requirements must be documented on the individual operations when those endpoints and their authentication configuration are implemented. The presence of the Simple JWT dependency alone does not mean JWT authentication is already enabled for the API.
+
 
 ## Environment variables
 
