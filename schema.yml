@@ -1,0 +1,237 @@
+openapi: 3.0.3
+info:
+  title: Vilio API
+  version: 1.0.0
+  description: |2
+
+    API documentation for the Vilio digital book platform.
+
+    ## Response format
+
+    Successful API responses use a top-level `status` value of `success`
+    and a `result` array. Each success result item contains a `message`
+    and a `data` value.
+
+    Failed API responses use a top-level `status` value of `failure`
+    and a `result` array. Each error result item contains a `message`,
+    a stable machine-readable `code`, and a `details` object.
+
+    ## Pagination
+
+    Paginated list responses place pagination information inside
+    `result[0].data`. The object contains `count`, `next`, `previous`,
+    and `items`. The default page size is 25 and the maximum page size is 25.
+    Clients can use the `page` and `page_size` query parameters.
+
+    ## Error codes
+
+    The API uses stable error codes including AUTHENTICATION_REQUIRED,
+    INVALID_CREDENTIALS, ACCOUNT_NOT_VERIFIED, ACCOUNT_INACTIVE,
+    PERMISSION_DENIED, RESOURCE_NOT_FOUND, DUPLICATE_RESOURCE,
+    INVALID_STATE_TRANSITION, OWNERSHIP_REQUIRED, EDITION_UNAVAILABLE,
+    DEVICE_LIMIT_REACHED, DEVICE_NOT_REGISTERED, PAYMENT_PENDING,
+    PAYMENT_VERIFICATION_FAILED, IDEMPOTENCY_CONFLICT,
+    FILE_PROTECTION_FAILED, UNSUPPORTED_FILE_FORMAT, RATE_LIMITED,
+    VALIDATION_ERROR, METHOD_NOT_ALLOWED, UNSUPPORTED_MEDIA_TYPE,
+    and INTERNAL_ERROR.
+
+    The actual authentication requirements are specified on individual
+    operations as those endpoints are implemented.
+paths:
+  /api/health/:
+    get:
+      operationId: health_check
+      description: A public endpoint that confirms the Vilio API is running.
+      summary: Check API availability
+      tags:
+      - System
+      security:
+      - cookieAuth: []
+      - basicAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                SuccessfulHealthCheck:
+                  value:
+                    status: success
+                    result:
+                    - message: Vilio API is running.
+                      data: {}
+                  summary: Successful health check
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                UnexpectedServerError:
+                  value:
+                    status: failure
+                    result:
+                    - message: An unexpected server error occurred.
+                      code: INTERNAL_ERROR
+                      details: {}
+                  summary: Unexpected server error
+          description: Unexpected server error in Vilio's standard error format.
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/Status8bdEnum'
+        result:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorResult'
+      required:
+      - result
+      - status
+    ErrorResult:
+      type: object
+      properties:
+        message:
+          type: string
+        code:
+          type: string
+        details:
+          type: object
+          additionalProperties: {}
+      required:
+      - code
+      - message
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusE7cEnum'
+        result:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthResult'
+      required:
+      - result
+      - status
+    HealthResult:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: {}
+      required:
+      - message
+    Status8bdEnum:
+      enum:
+      - failure
+      type: string
+      description: '* `failure` - failure'
+    StatusE7cEnum:
+      enum:
+      - success
+      type: string
+      description: '* `success` - success'
+    VilioErrorResponse:
+      type: object
+      required:
+      - status
+      - result
+      properties:
+        status:
+          $ref: '#/components/schemas/Status8bdEnum'
+        result:
+          type: array
+          items:
+            type: object
+            required:
+            - message
+            - code
+            - details
+            properties:
+              message:
+                type: string
+              code:
+                type: string
+                enum:
+                - AUTHENTICATION_REQUIRED
+                - INVALID_CREDENTIALS
+                - ACCOUNT_NOT_VERIFIED
+                - ACCOUNT_INACTIVE
+                - PERMISSION_DENIED
+                - RESOURCE_NOT_FOUND
+                - DUPLICATE_RESOURCE
+                - INVALID_STATE_TRANSITION
+                - OWNERSHIP_REQUIRED
+                - EDITION_UNAVAILABLE
+                - DEVICE_LIMIT_REACHED
+                - DEVICE_NOT_REGISTERED
+                - PAYMENT_PENDING
+                - PAYMENT_VERIFICATION_FAILED
+                - IDEMPOTENCY_CONFLICT
+                - FILE_PROTECTION_FAILED
+                - UNSUPPORTED_FILE_FORMAT
+                - RATE_LIMITED
+                - VALIDATION_ERROR
+                - METHOD_NOT_ALLOWED
+                - UNSUPPORTED_MEDIA_TYPE
+                - INTERNAL_ERROR
+              details:
+                type: object
+                additionalProperties: true
+    VilioPaginatedData:
+      type: object
+      required:
+      - count
+      - next
+      - previous
+      - items
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+    VilioSuccessResponse:
+      type: object
+      required:
+      - status
+      - result
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusE7cEnum'
+        result:
+          type: array
+          items:
+            type: object
+            required:
+            - message
+            - data
+            properties:
+              message:
+                type: string
+              data:
+                type: object
+                additionalProperties: true
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
