@@ -1,3 +1,103 @@
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
-# Create your tests here.
+
+User = get_user_model()
+
+
+class UserManagerTests(TestCase):
+    def test_create_user_normalizes_email(self):
+        user = User.objects.create_user(
+            email="  Reader@Example.COM ",
+            password="safe-test-password",
+        )
+
+        self.assertEqual(user.email, "reader@example.com")
+        self.assertTrue(user.check_password("safe-test-password"))
+        self.assertFalse(user.is_active)
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+
+    def test_email_lookup_is_case_insensitive(self):
+        user = User.objects.create_user(
+            email="reader@example.com",
+            password="safe-test-password",
+        )
+
+        self.assertEqual(
+            User.objects.get_by_natural_key("READER@EXAMPLE.COM"),
+            user,
+        )
+
+    def test_duplicate_email_is_rejected_case_insensitively(self):
+        User.objects.create_user(
+            email="reader@example.com",
+            password="safe-test-password",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                User.objects.create_user(
+                    email="READER@EXAMPLE.COM",
+                    password="another-password",
+                )
+
+    def test_create_superuser_sets_django_admin_flags(self):
+        user = User.objects.create_superuser(
+            email="admin@example.com",
+            password="safe-test-password",
+        )
+
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.is_staff)
+        self.assertTrue(user.is_active)
+
+
+class UserModelTests(TestCase):
+    def test_email_cannot_be_changed_after_creation(self):
+        user = User.objects.create_user(
+            email="reader@example.com",
+            password="safe-test-password",
+        )
+        user.email = "new-address@example.com"
+
+        with self.assertRaisesMessage(
+            ValueError,
+            "A Vilio account email address cannot be changed.",
+        ):
+            user.save()
+
+    def test_soft_delete_disables_account_and_keeps_user_row(self):
+        user = User.objects.create_user(
+            email="author@example.com",
+            password="safe-test-password",
+            is_author=True,
+            is_active=True,
+        )
+
+        user.soft_delete()
+        user.refresh_from_db()
+
+        self.assertFalse(user.is_active)
+        self.assertIsNotNone(user.deleted_at)
+        self.assertTrue(User.objects.filter(pk=user.pk).exists())
+        self.assertTrue(user.is_author)
+        self.assertEqual(user.first_name, "")
+
+    def test_soft_delete_does_not_replace_existing_deletion_timestamp(self):
+        user = User.objects.create_user(
+            email="author@example.com",
+            password="safe-test-password",
+            is_active=True,
+        )
+        user.deleted_at = timezone.now()
+        user.is_active = False
+        user.save()
+        original_deleted_at = user.deleted_at
+
+        user.soft_delete()
+        user.refresh_from_db()
+
+        self.assertEqual(user.deleted_at, original_deleted_at)
