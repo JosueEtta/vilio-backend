@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
 
@@ -36,11 +37,12 @@ class UserManagerTests(TestCase):
             password="safe-test-password",
         )
 
-        with self.assertRaises(Exception):
-            User.objects.create_user(
-                email="READER@EXAMPLE.COM",
-                password="another-password",
-            )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                User.objects.create_user(
+                    email="READER@EXAMPLE.COM",
+                    password="another-password",
+                )
 
     def test_create_superuser_sets_django_admin_flags(self):
         user = User.objects.create_superuser(
