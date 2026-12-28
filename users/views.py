@@ -112,24 +112,28 @@ class VerifyEmailView(APIView):
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
 
-        verification = (
-            EmailVerification.objects.select_related("user")
-            .filter(
-                token_hash=_token_hash(token),
-                verified_at__isnull=True,
-                expires_at__gt=timezone.now(),
-                user__deleted_at__isnull=True,
-            )
-            .first()
-        )
-        if verification is None:
-            return error_response(
-                "The verification link is invalid or has expired.",
-                ErrorCode.INVALID_STATE_TRANSITION,
-                status_code=status.HTTP_400_BAD_REQUEST,
-            )
-
+        # Keep the lookup, validity check, and consumption in one transaction.
+        # The row lock makes concurrent requests wait; after the first request
+        # commits, the next request no longer matches verified_at__isnull=True.
         with transaction.atomic():
+            verification = (
+                EmailVerification.objects.select_for_update()
+                .select_related("user")
+                .filter(
+                    token_hash=_token_hash(token),
+                    verified_at__isnull=True,
+                    expires_at__gt=timezone.now(),
+                    user__deleted_at__isnull=True,
+                )
+                .first()
+            )
+            if verification is None:
+                return error_response(
+                    "The verification link is invalid or has expired.",
+                    ErrorCode.INVALID_STATE_TRANSITION,
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                )
+
             verification.verified_at = timezone.now()
             verification.save(update_fields=("verified_at",))
             verification.user.is_active = True
@@ -148,12 +152,15 @@ class LoginView(APIView):
         serializer.is_valid(raise_exception=True)
         email = User.objects.normalize_email_address(serializer.validated_data["email"])
         password = serializer.validated_data["password"]
-        now = timezone.now()
 
+        # Lock and keep the entire login-attempt decision in one transaction.
+        # This prevents simultaneous requests from reading and overwriting the
+        # same failed_attempts value.
         with transaction.atomic():
             attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(
                 normalized_email=email,
             )
+            now = timezone.now()
             if attempt.locked_until and attempt.locked_until > now:
                 return error_response(
                     "Invalid email or password.",
@@ -161,34 +168,35 @@ class LoginView(APIView):
                     status_code=status.HTTP_401_UNAUTHORIZED,
                 )
 
-        user = authenticate(request=request, email=email, password=password)
-        if user is None:
-            with transaction.atomic():
-                attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(
-                    normalized_email=email,
-                )
+            user = authenticate(request=request, email=email, password=password)
+            if user is None:
                 attempt.failed_attempts += 1
                 if attempt.failed_attempts >= LOGIN_FAILURE_LIMIT:
                     attempt.locked_until = now + LOGIN_LOCK_DURATION
-                attempt.save(update_fields=("failed_attempts", "locked_until", "updated_at"))
-            return error_response(
-                "Invalid email or password.",
-                ErrorCode.INVALID_CREDENTIALS,
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                attempt.save(
+                    update_fields=("failed_attempts", "locked_until", "updated_at")
+                )
+                return error_response(
+                    "Invalid email or password.",
+                    ErrorCode.INVALID_CREDENTIALS,
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                )
+
+            if user.deleted_at is not None or not user.is_active:
+                return error_response(
+                    "This account is not available for login.",
+                    ErrorCode.ACCOUNT_NOT_VERIFIED,
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+
+            attempt.failed_attempts = 0
+            attempt.locked_until = None
+            attempt.save(
+                update_fields=("failed_attempts", "locked_until", "updated_at")
             )
 
-        if user.deleted_at is not None or not user.is_active:
-            return error_response(
-                "This account is not available for login.",
-                ErrorCode.ACCOUNT_NOT_VERIFIED,
-                status_code=status.HTTP_403_FORBIDDEN,
-            )
+            refresh = RefreshToken.for_user(user)
 
-        LoginAttempt.objects.filter(normalized_email=email).update(
-            failed_attempts=0,
-            locked_until=None,
-        )
-        refresh = RefreshToken.for_user(user)
         return success_response(
             "Login successful.",
             {
