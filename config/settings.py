@@ -109,7 +109,7 @@ DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='noreply@vilio.app')
 VILIO_API_URL = env('VILIO_API_URL', default='http://localhost:8000')
 VILIO_EMAIL_VERIFICATION_URL = env(
     'VILIO_EMAIL_VERIFICATION_URL',
-    default='http://localhost:8000/verify-email',
+    default='https://vilio-app-link.pages.dev/verify-email',
 )
 
 SPECTACULAR_SETTINGS = {
