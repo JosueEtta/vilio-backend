@@ -93,3 +93,26 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.deleted_at = timezone.now()
         self.is_active = False
         self.save(update_fields=("deleted_at", "is_active"))
+
+
+class EmailVerification(models.Model):
+    """Stores a hashed email verification token and its validity period."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="email_verifications",
+    )
+    token_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class LoginAttempt(models.Model):
+    """Tracks consecutive failed login attempts for a normalized email."""
+
+    normalized_email = models.EmailField(max_length=254, unique=True)
+    failed_attempts = models.PositiveIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
