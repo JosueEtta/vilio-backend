@@ -1,6 +1,7 @@
 import hashlib
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
@@ -34,8 +35,8 @@ def _token_hash(token):
 
 def _send_verification_email(user, raw_token):
     verification_url = (
-        f"{settings.VILIO_API_URL.rstrip('/')}/api/auth/verify-email/"
-        f"?token={raw_token}"
+        f"{settings.VILIO_EMAIL_VERIFICATION_URL.rstrip('/')}"
+        f"?{urlencode({'token': raw_token})}"
     )
     send_mail(
         subject="Verify your Vilio email address",
