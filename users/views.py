@@ -9,7 +9,6 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import AllowAny
-from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -19,7 +18,6 @@ from common.response import error_response, success_response
 from users.models import EmailVerification, LoginAttempt
 from users.serializers import (
     EmailSerializer,
-    EmailVerificationSerializer,
     LoginSerializer,
     RegistrationSerializer,
 )
@@ -36,7 +34,7 @@ def _token_hash(token):
 
 def _send_verification_email(user, raw_token):
     verification_url = (
-        f"{settings.VILIO_WEB_URL.rstrip('/')}/api/auth/verify-email/"
+        f"{settings.VILIO_API_URL.rstrip('/')}/api/auth/verify-email/"
         f"?token={raw_token}"
     )
     send_mail(
