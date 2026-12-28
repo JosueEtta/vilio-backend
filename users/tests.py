@@ -1,7 +1,12 @@
+import hashlib
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
+
+from users.models import EmailVerification, LoginAttempt
 
 
 User = get_user_model()
@@ -101,3 +106,144 @@ class UserModelTests(TestCase):
         user.refresh_from_db()
 
         self.assertEqual(user.deleted_at, original_deleted_at)
+
+
+class EmailVerificationModelTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="reader@example.com",
+            password="safe-test-password",
+        )
+
+    def test_email_verification_stores_hash_and_expiration(self):
+        expires_at = timezone.now() + timedelta(minutes=10)
+
+        verification = EmailVerification.objects.create(
+            user=self.user,
+            token_hash="a" * 64,
+            expires_at=expires_at,
+        )
+
+        self.assertEqual(verification.user, self.user)
+        self.assertEqual(verification.token_hash, "a" * 64)
+        self.assertEqual(verification.expires_at, expires_at)
+        self.assertIsNone(verification.verified_at)
+        self.assertIsNotNone(verification.created_at)
+
+    def test_deleting_user_deletes_related_verification_records(self):
+        EmailVerification.objects.create(
+            user=self.user,
+            token_hash="b" * 64,
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+
+        self.user.delete()
+
+        self.assertEqual(EmailVerification.objects.count(), 0)
+
+
+class LoginAttemptModelTests(TestCase):
+    def test_login_attempt_defaults_and_email_identifier(self):
+        attempt = LoginAttempt.objects.create(
+            normalized_email="reader@example.com",
+        )
+
+        self.assertEqual(attempt.normalized_email, "reader@example.com")
+        self.assertEqual(attempt.failed_attempts, 0)
+        self.assertIsNone(attempt.locked_until)
+        self.assertIsNotNone(attempt.updated_at)
+
+    def test_normalized_email_must_be_unique(self):
+        LoginAttempt.objects.create(
+            normalized_email="reader@example.com",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LoginAttempt.objects.create(
+                    normalized_email="reader@example.com",
+                )
+
+
+class AuthenticationViewTests(TestCase):
+    def setUp(self):
+        from rest_framework.test import APIClient
+
+        self.client = APIClient()
+        self.password = "Valid-test-password-2026!"
+        self.user = User.objects.create_user(
+            email="reader@example.com",
+            password=self.password,
+            is_active=True,
+        )
+
+    def test_failed_logins_increment_and_lock_after_five_attempts(self):
+        url = "/api/auth/login/"
+
+        for expected_attempts in range(1, 6):
+            response = self.client.post(
+                url,
+                {"email": "reader@example.com", "password": "wrong-password"},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 401)
+            attempt = LoginAttempt.objects.get(normalized_email="reader@example.com")
+            self.assertEqual(attempt.failed_attempts, expected_attempts)
+
+        locked_until = attempt.locked_until
+        self.assertIsNotNone(locked_until)
+
+        response = self.client.post(
+            url,
+            {"email": "reader@example.com", "password": self.password},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+        attempt.refresh_from_db()
+        self.assertEqual(attempt.failed_attempts, 5)
+        self.assertEqual(attempt.locked_until, locked_until)
+
+    def test_successful_login_resets_failed_attempts(self):
+        LoginAttempt.objects.create(
+            normalized_email="reader@example.com",
+            failed_attempts=3,
+        )
+
+        response = self.client.post(
+            "/api/auth/login/",
+            {"email": "reader@example.com", "password": self.password},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        attempt = LoginAttempt.objects.get(normalized_email="reader@example.com")
+        self.assertEqual(attempt.failed_attempts, 0)
+        self.assertIsNone(attempt.locked_until)
+        self.assertIn("access", response.data["result"][0]["data"])
+
+    def test_verification_token_can_only_be_used_once(self):
+        raw_token = "single-use-verification-token"
+        verification = EmailVerification.objects.create(
+            user=self.user,
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        self.user.is_active = False
+        self.user.save(update_fields=("is_active",))
+
+        first_response = self.client.get(
+            "/api/auth/verify-email/",
+            {"token": raw_token},
+        )
+        second_response = self.client.get(
+            "/api/auth/verify-email/",
+            {"token": raw_token},
+        )
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(second_response.status_code, 400)
+        verification.refresh_from_db()
+        self.user.refresh_from_db()
+        self.assertIsNotNone(verification.verified_at)
+        self.assertTrue(self.user.is_active)
