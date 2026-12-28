@@ -1,7 +1,11 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.utils import timezone
+
+from users.models import EmailVerification, LoginAttempt
 
 
 User = get_user_model()
@@ -101,3 +105,60 @@ class UserModelTests(TestCase):
         user.refresh_from_db()
 
         self.assertEqual(user.deleted_at, original_deleted_at)
+
+
+class EmailVerificationModelTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="reader@example.com",
+            password="safe-test-password",
+        )
+
+    def test_email_verification_stores_hash_and_expiration(self):
+        expires_at = timezone.now() + timedelta(minutes=10)
+
+        verification = EmailVerification.objects.create(
+            user=self.user,
+            token_hash="a" * 64,
+            expires_at=expires_at,
+        )
+
+        self.assertEqual(verification.user, self.user)
+        self.assertEqual(verification.token_hash, "a" * 64)
+        self.assertEqual(verification.expires_at, expires_at)
+        self.assertIsNone(verification.verified_at)
+        self.assertIsNotNone(verification.created_at)
+
+    def test_deleting_user_deletes_related_verification_records(self):
+        EmailVerification.objects.create(
+            user=self.user,
+            token_hash="b" * 64,
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+
+        self.user.delete()
+
+        self.assertEqual(EmailVerification.objects.count(), 0)
+
+
+class LoginAttemptModelTests(TestCase):
+    def test_login_attempt_defaults_and_email_identifier(self):
+        attempt = LoginAttempt.objects.create(
+            normalized_email="reader@example.com",
+        )
+
+        self.assertEqual(attempt.normalized_email, "reader@example.com")
+        self.assertEqual(attempt.failed_attempts, 0)
+        self.assertIsNone(attempt.locked_until)
+        self.assertIsNotNone(attempt.updated_at)
+
+    def test_normalized_email_must_be_unique(self):
+        LoginAttempt.objects.create(
+            normalized_email="reader@example.com",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                LoginAttempt.objects.create(
+                    normalized_email="reader@example.com",
+                )
