@@ -1,9 +1,10 @@
 import hashlib
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from users.models import EmailVerification, LoginAttempt
@@ -247,3 +248,56 @@ class AuthenticationViewTests(TestCase):
         self.user.refresh_from_db()
         self.assertIsNotNone(verification.verified_at)
         self.assertTrue(self.user.is_active)
+
+class VerificationEmailLinkTests(TestCase):
+    verification_url = "https://vilio-app-link.pages.dev/verify-email"
+
+    @override_settings(
+        VILIO_EMAIL_VERIFICATION_URL=verification_url,
+    )
+    @patch("users.views.send_mail")
+    def test_registration_email_uses_android_app_link(self, mocked_send_mail):
+        from rest_framework.test import APIClient
+
+        response = APIClient().post(
+            "/api/auth/register/",
+            {
+                "email": "new-reader@example.com",
+                "password": "Vilio-Test-Strong-Password-2026!",
+                "first_name": "New",
+                "last_name": "Reader",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(mocked_send_mail.call_count, 1)
+        email_body = mocked_send_mail.call_args.kwargs["message"]
+        self.assertIn(self.verification_url, email_body)
+        self.assertIn("?token=", email_body)
+
+    @override_settings(
+        VILIO_EMAIL_VERIFICATION_URL=verification_url,
+    )
+    @patch("users.views.send_mail")
+    def test_resend_email_uses_android_app_link(self, mocked_send_mail):
+        from rest_framework.test import APIClient
+
+        User.objects.create_user(
+            email="pending-reader@example.com",
+            password="Vilio-Test-Strong-Password-2026!",
+            is_active=False,
+        )
+
+        response = APIClient().post(
+            "/api/auth/resend-verification/",
+            {"email": "pending-reader@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mocked_send_mail.call_count, 1)
+        email_body = mocked_send_mail.call_args.kwargs["message"]
+        self.assertIn(self.verification_url, email_body)
+        self.assertIn("?token=", email_body)
+
