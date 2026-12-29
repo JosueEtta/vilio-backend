@@ -445,3 +445,119 @@ class DeviceRegistrationAPITests(APITestCase):
         self.assertEqual(data["device_count"], 0)
         self.assertEqual(data["device_limit"], 5)
 
+
+
+
+class DeviceLogoutAPITests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="device-logout@example.com",
+            password="safe-test-password",
+            is_active=True,
+        )
+        self.other_user = User.objects.create_user(
+            email="other-logout@example.com",
+            password="safe-test-password",
+            is_active=True,
+        )
+        access = RefreshToken.for_user(self.user).access_token
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.device = RegisteredDevice.objects.create(
+            user=self.user,
+            device_identifier="logout-device-001",
+            device_name="Android phone",
+            device_type="android",
+        )
+        self.url = f"/api/users/devices/{self.device.pk}/logout/"
+
+    def test_successful_logout_deletes_registered_device(self):
+        response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            RegisteredDevice.objects.filter(pk=self.device.pk).exists()
+        )
+        self.assertTrue(response.data["result"][0]["data"]["logged_out"])
+
+    def test_logout_does_not_delete_another_users_device(self):
+        other_device = RegisteredDevice.objects.create(
+            user=self.other_user,
+            device_identifier="other-device-001",
+            device_name="Other phone",
+            device_type="android",
+        )
+
+        response = self.client.post(
+            f"/api/users/devices/{other_device.pk}/logout/",
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            RegisteredDevice.objects.filter(pk=other_device.pk).exists()
+        )
+
+    def test_logout_is_rejected_when_cleanup_was_not_confirmed(self):
+        response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(
+            RegisteredDevice.objects.filter(pk=self.device.pk).exists()
+        )
+
+    def test_logout_requires_cleanup_confirmation_field(self):
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(
+            RegisteredDevice.objects.filter(pk=self.device.pk).exists()
+        )
+
+    def test_device_can_register_again_after_successful_logout(self):
+        logout_response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+        register_response = self.client.post(
+            "/api/users/devices/register/",
+            {
+                "device_identifier": "logout-device-001",
+                "device_name": "Android phone",
+                "device_type": "android",
+            },
+            format="json",
+        )
+
+        self.assertEqual(logout_response.status_code, 200)
+        self.assertEqual(register_response.status_code, 201)
+        self.assertEqual(
+            RegisteredDevice.objects.filter(
+                user=self.user,
+                device_identifier="logout-device-001",
+            ).count(),
+            1,
+        )
+
+    def test_logout_requires_authentication(self):
+        self.client.credentials()
+
+        response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(
+            RegisteredDevice.objects.filter(pk=self.device.pk).exists()
+        )
