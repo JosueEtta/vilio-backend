@@ -71,3 +71,7 @@ class DeviceRegistrationSerializer(serializers.Serializer):
         if not value:
             raise serializers.ValidationError("A device type is required.")
         return value
+
+
+class DeviceLogoutConfirmationSerializer(serializers.Serializer):
+    cleanup_confirmed = serializers.BooleanField(required=True)
