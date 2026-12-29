@@ -19,8 +19,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health_check, name='health-check'),
     path('api/auth/', include('users.urls')),
-    # Device management is implemented by users; keep the approved DRM API path.
-    path('api/drm/', include('users.device_urls')),
+    path('api/users/', include('users.device_urls')),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path(
         'api/docs/',
