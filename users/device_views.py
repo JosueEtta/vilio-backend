@@ -1,0 +1,72 @@
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+
+from common.error_codes import ErrorCode
+from common.response import error_response, success_response
+from users.models import RegisteredDevice
+from users.serializers import DeviceRegistrationSerializer
+
+User = get_user_model()
+MAX_REGISTERED_DEVICES = 5
+
+
+class DeviceRegistrationView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request):
+        serializer = DeviceRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+
+        # Lock the account row to serialize concurrent registrations per user.
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=request.user.pk)
+            device = RegisteredDevice.objects.filter(
+                user=user,
+                device_identifier=values["device_identifier"],
+            ).first()
+
+            if device is not None:
+                changed_fields = []
+                for field in ("device_name", "device_type"):
+                    if getattr(device, field) != values[field]:
+                        setattr(device, field, values[field])
+                        changed_fields.append(field)
+                if changed_fields:
+                    device.save(update_fields=changed_fields)
+
+                return success_response(
+                    "Device is already registered.",
+                    {
+                        "id": device.pk,
+                        "device_identifier": device.device_identifier,
+                        "device_name": device.device_name,
+                        "device_type": device.device_type,
+                        "registered_at": device.registered_at,
+                    },
+                )
+
+            if RegisteredDevice.objects.filter(user=user).count() >= MAX_REGISTERED_DEVICES:
+                return error_response(
+                    "This account has reached the maximum of five registered devices.",
+                    ErrorCode.DEVICE_LIMIT_REACHED,
+                    details={"maximum_devices": MAX_REGISTERED_DEVICES},
+                    status_code=status.HTTP_409_CONFLICT,
+                )
+
+            device = RegisteredDevice.objects.create(user=user, **values)
+
+        return success_response(
+            "Device registered successfully.",
+            {
+                "id": device.pk,
+                "device_identifier": device.device_identifier,
+                "device_name": device.device_name,
+                "device_type": device.device_type,
+                "registered_at": device.registered_at,
+            },
+            status_code=status.HTTP_201_CREATED,
+        )
