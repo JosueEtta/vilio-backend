@@ -7,7 +7,10 @@ from rest_framework.views import APIView
 from common.error_codes import ErrorCode
 from common.response import error_response, success_response
 from users.models import RegisteredDevice
-from users.serializers import DeviceRegistrationSerializer
+from users.serializers import (
+    DeviceLogoutConfirmationSerializer,
+    DeviceRegistrationSerializer,
+)
 
 User = get_user_model()
 MAX_REGISTERED_DEVICES = 5
@@ -97,4 +100,38 @@ class RegisteredDeviceListView(APIView):
                 "device_count": len(device_data),
                 "device_limit": MAX_REGISTERED_DEVICES,
             },
+        )
+
+
+class DeviceLogoutView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def post(self, request, device_id):
+        serializer = DeviceLogoutConfirmationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        if not serializer.validated_data["cleanup_confirmed"]:
+            return error_response(
+                "Device cleanup must be completed before logout can be confirmed.",
+                ErrorCode.FILE_PROTECTION_FAILED,
+                details={"cleanup_confirmed": False},
+                status_code=status.HTTP_409_CONFLICT,
+            )
+
+        device = RegisteredDevice.objects.filter(
+            pk=device_id,
+            user=request.user,
+        ).first()
+        if device is None:
+            return error_response(
+                "The registered device was not found.",
+                ErrorCode.DEVICE_NOT_REGISTERED,
+                status_code=status.HTTP_404_NOT_FOUND,
+            )
+
+        device.delete()
+
+        return success_response(
+            "Device logout confirmed and registration removed.",
+            {"device_id": device_id, "logged_out": True},
         )
