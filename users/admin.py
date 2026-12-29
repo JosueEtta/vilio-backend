@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 
-from users.models import User
+from users.models import RegisteredDevice, User
 
 
 class UserCreationForm(forms.ModelForm):
@@ -80,3 +80,11 @@ class UserAdmin(DjangoUserAdmin):
             ),
         }),
     )
+
+
+@admin.register(RegisteredDevice)
+class RegisteredDeviceAdmin(admin.ModelAdmin):
+    list_display = ("device_name", "device_type", "user", "device_identifier", "registered_at")
+    list_filter = ("device_type", "registered_at")
+    search_fields = ("device_name", "device_identifier", "user__email")
+    readonly_fields = ("registered_at",)

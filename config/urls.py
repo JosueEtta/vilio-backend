@@ -14,11 +14,13 @@ from drf_spectacular.views import (
 )
 
 from common.views import health_check
+from users.urls import device_urlpatterns
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health_check, name='health-check'),
     path('api/auth/', include('users.urls')),
+    path('api/users/', include(device_urlpatterns)),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path(
         'api/docs/',

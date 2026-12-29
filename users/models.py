@@ -116,3 +116,30 @@ class LoginAttempt(models.Model):
     failed_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+class RegisteredDevice(models.Model):
+    """A mobile device registered to a Vilio user account."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="registered_devices",
+    )
+    device_identifier = models.CharField(max_length=255)
+    device_name = models.CharField(max_length=255)
+    device_type = models.CharField(max_length=30)
+    registered_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "registered_device"
+        ordering = ("registered_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "device_identifier"),
+                name="users_device_user_identifier_unique",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.device_name} ({self.user.email})"
+
