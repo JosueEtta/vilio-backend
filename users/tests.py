@@ -247,3 +247,69 @@ class AuthenticationViewTests(TestCase):
         self.user.refresh_from_db()
         self.assertIsNotNone(verification.verified_at)
         self.assertTrue(self.user.is_active)
+
+class RegisteredDeviceModelTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="device-owner@example.com",
+            password="safe-test-password",
+        )
+
+    def test_registered_device_stores_approved_fields(self):
+        from users.models import RegisteredDevice
+
+        device = RegisteredDevice.objects.create(
+            user=self.user,
+            device_identifier="android-device-001",
+            device_name="Pixel phone",
+            device_type="android",
+        )
+
+        self.assertEqual(device.user, self.user)
+        self.assertEqual(device.device_identifier, "android-device-001")
+        self.assertEqual(device.device_name, "Pixel phone")
+        self.assertEqual(device.device_type, "android")
+        self.assertIsNotNone(device.registered_at)
+        self.assertEqual(device._meta.db_table, "registered_device")
+
+    def test_device_identifier_must_be_unique_per_user(self):
+        from users.models import RegisteredDevice
+
+        RegisteredDevice.objects.create(
+            user=self.user,
+            device_identifier="android-device-001",
+            device_name="First phone",
+            device_type="android",
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                RegisteredDevice.objects.create(
+                    user=self.user,
+                    device_identifier="android-device-001",
+                    device_name="Duplicate phone",
+                    device_type="android",
+                )
+
+    def test_different_users_can_register_same_device_identifier(self):
+        from users.models import RegisteredDevice
+
+        other_user = User.objects.create_user(
+            email="another-owner@example.com",
+            password="safe-test-password",
+        )
+
+        first = RegisteredDevice.objects.create(
+            user=self.user,
+            device_identifier="shared-test-identifier",
+            device_name="First phone",
+            device_type="android",
+        )
+        second = RegisteredDevice.objects.create(
+            user=other_user,
+            device_identifier="shared-test-identifier",
+            device_name="Second phone",
+            device_type="android",
+        )
+
+        self.assertNotEqual(first.pk, second.pk)
