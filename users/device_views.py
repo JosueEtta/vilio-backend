@@ -70,3 +70,31 @@ class DeviceRegistrationView(APIView):
             },
             status_code=status.HTTP_201_CREATED,
         )
+
+
+class RegisteredDeviceListView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        devices = RegisteredDevice.objects.filter(user=request.user).order_by(
+            "registered_at", "pk"
+        )
+        device_data = [
+            {
+                "id": device.pk,
+                "device_identifier": device.device_identifier,
+                "device_name": device.device_name,
+                "device_type": device.device_type,
+                "registered_at": device.registered_at,
+            }
+            for device in devices
+        ]
+
+        return success_response(
+            "Registered devices retrieved successfully.",
+            {
+                "devices": device_data,
+                "device_count": len(device_data),
+                "device_limit": MAX_REGISTERED_DEVICES,
+            },
+        )
