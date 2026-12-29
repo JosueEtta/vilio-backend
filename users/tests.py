@@ -483,6 +483,35 @@ class DeviceLogoutAPITests(APITestCase):
         )
         self.assertTrue(response.data["result"][0]["data"]["logged_out"])
 
+    def test_repeating_successful_logout_returns_success(self):
+        first_response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+        retry_response = self.client.post(
+            self.url,
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertEqual(retry_response.status_code, 200)
+        self.assertTrue(retry_response.data["result"][0]["data"]["logged_out"])
+        self.assertFalse(
+            RegisteredDevice.objects.filter(pk=self.device.pk).exists()
+        )
+
+    def test_logout_of_never_registered_device_returns_success(self):
+        response = self.client.post(
+            "/api/users/devices/999999/logout/",
+            {"cleanup_confirmed": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["result"][0]["data"]["logged_out"])
+
     def test_logout_does_not_delete_another_users_device(self):
         other_device = RegisteredDevice.objects.create(
             user=self.other_user,
