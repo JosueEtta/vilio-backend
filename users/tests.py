@@ -328,7 +328,7 @@ class DeviceRegistrationAPITests(APITestCase):
         self.client = APIClient()
         access = RefreshToken.for_user(self.user).access_token
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        self.url = "/api/drm/devices/register/"
+        self.url = "/api/users/devices/register/"
 
     @staticmethod
     def payload(identifier="android-device-001", name="Android phone"):
@@ -401,3 +401,47 @@ class DeviceRegistrationAPITests(APITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertEqual(RegisteredDevice.objects.filter(user=self.user).count(), 0)
+
+    def test_user_can_list_only_their_own_registered_devices(self):
+        RegisteredDevice.objects.create(
+            user=self.user,
+            device_identifier="my-device",
+            device_name="My phone",
+            device_type="android",
+        )
+        other_user = User.objects.create_user(
+            email="other-device-owner@example.com",
+            password="safe-test-password",
+            is_active=True,
+        )
+        RegisteredDevice.objects.create(
+            user=other_user,
+            device_identifier="other-device",
+            device_name="Other phone",
+            device_type="android",
+        )
+
+        response = self.client.get("/api/users/devices/")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.data["result"][0]["data"]
+        self.assertEqual(data["device_count"], 1)
+        self.assertEqual(data["device_limit"], 5)
+        self.assertEqual(data["devices"][0]["device_identifier"], "my-device")
+
+    def test_device_listing_requires_authentication(self):
+        self.client.credentials()
+
+        response = self.client.get("/api/users/devices/")
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_user_with_no_registered_devices_gets_empty_list(self):
+        response = self.client.get("/api/users/devices/")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.data["result"][0]["data"]
+        self.assertEqual(data["devices"], [])
+        self.assertEqual(data["device_count"], 0)
+        self.assertEqual(data["device_limit"], 5)
+
