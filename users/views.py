@@ -320,20 +320,27 @@ class DeviceLogoutView(APIView):
                 status_code=status.HTTP_409_CONFLICT,
             )
 
-        device = RegisteredDevice.objects.filter(
-            pk=device_id,
-            user=request.user,
-        ).first()
-        if device is None:
-            return error_response(
-                "The registered device was not found.",
-                ErrorCode.DEVICE_NOT_REGISTERED,
-                status_code=status.HTTP_404_NOT_FOUND,
+        # A missing device is treated as an already-completed logout so a
+        # retry after a lost response is safe. If the ID still exists but
+        # belongs to another user, preserve the ownership check and reject it.
+        with transaction.atomic():
+            device = (
+                RegisteredDevice.objects.select_for_update()
+                .filter(pk=device_id)
+                .first()
             )
 
-        device.delete()
+            if device is not None and device.user_id != request.user.pk:
+                return error_response(
+                    "The registered device was not found.",
+                    ErrorCode.DEVICE_NOT_REGISTERED,
+                    status_code=status.HTTP_404_NOT_FOUND,
+                )
+
+            if device is not None:
+                device.delete()
 
         return success_response(
-            "Device logout confirmed and registration removed.",
+            "Device logout confirmed.",
             {"device_id": device_id, "logged_out": True},
         )
