@@ -1,4 +1,6 @@
 from django.urls import path
+
+from users.views import DeviceLogoutView, DeviceRegistrationView, RegisteredDeviceListView
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 from users.views import (
@@ -22,10 +24,19 @@ class TokenRefreshView(APIView):
         return success_response("Token refreshed successfully.", serializer.validated_data)
 
 
-urlpatterns = [
+auth_urlpatterns = [
     path("register/", RegistrationView.as_view(), name="register"),
     path("login/", LoginView.as_view(), name="login"),
     path("token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("verify-email/", VerifyEmailView.as_view(), name="verify-email"),
     path("resend-verification/", ResendVerificationView.as_view(), name="resend-verification"),
 ]
+
+
+device_urlpatterns = [
+    path("devices/", RegisteredDeviceListView.as_view(), name="device-list"),
+    path("devices/register/", DeviceRegistrationView.as_view(), name="device-register"),
+    path("devices/<int:device_id>/logout/", DeviceLogoutView.as_view(), name="device-logout"),
+]
+
+urlpatterns = auth_urlpatterns
