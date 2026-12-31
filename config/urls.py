@@ -18,10 +18,10 @@ from users.urls import device_urlpatterns
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/health/', health_check, name='health-check'),
-    path('api/auth/', include('users.urls')),
-    path('api/users/', include(device_urlpatterns)),
-    path("api/v1/", include("books.urls")),
+    path('api/v1/health/', health_check, name='health-check'),
+    path('api/v1/auth/', include('users.urls')),
+    path('api/v1/users/', include(device_urlpatterns)),
+    path('api/v1/', include('books.urls')),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path(
         'api/docs/',
