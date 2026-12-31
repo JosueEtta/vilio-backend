@@ -169,12 +169,12 @@ The local development server will normally be available at:
 
 The backend provides a health endpoint:
 
-`GET /api/health/`
+`GET /api/v1/health/`
 
 With the development server running, test it from another terminal:
 
 ```bash
-curl -H "Accept: application/json" http://127.0.0.1:8000/api/health/
+curl -H "Accept: application/json" http://127.0.0.1:8000/api/v1/health/
 ```
 
 A successful response follows the approved Vilio response format:

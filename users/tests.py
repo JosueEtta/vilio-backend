@@ -180,7 +180,7 @@ class AuthenticationViewTests(TestCase):
         )
 
     def test_failed_logins_increment_and_lock_after_five_attempts(self):
-        url = "/api/auth/login/"
+        url = "/api/v1/auth/login/"
 
         for expected_attempts in range(1, 6):
             response = self.client.post(
@@ -213,7 +213,7 @@ class AuthenticationViewTests(TestCase):
         )
 
         response = self.client.post(
-            "/api/auth/login/",
+            "/api/v1/auth/login/",
             {"email": "reader@example.com", "password": self.password},
             format="json",
         )
@@ -235,11 +235,11 @@ class AuthenticationViewTests(TestCase):
         self.user.save(update_fields=("is_active",))
 
         first_response = self.client.get(
-            "/api/auth/verify-email/",
+            "/api/v1/auth/verify-email/",
             {"token": raw_token},
         )
         second_response = self.client.get(
-            "/api/auth/verify-email/",
+            "/api/v1/auth/verify-email/",
             {"token": raw_token},
         )
 
@@ -328,7 +328,7 @@ class DeviceRegistrationAPITests(APITestCase):
         self.client = APIClient()
         access = RefreshToken.for_user(self.user).access_token
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
-        self.url = "/api/users/devices/register/"
+        self.url = "/api/v1/users/devices/register/"
 
     @staticmethod
     def payload(identifier="android-device-001", name="Android phone"):
@@ -421,7 +421,7 @@ class DeviceRegistrationAPITests(APITestCase):
             device_type="android",
         )
 
-        response = self.client.get("/api/users/devices/")
+        response = self.client.get("/api/v1/users/devices/")
 
         self.assertEqual(response.status_code, 200)
         data = response.data["result"][0]["data"]
@@ -432,12 +432,12 @@ class DeviceRegistrationAPITests(APITestCase):
     def test_device_listing_requires_authentication(self):
         self.client.credentials()
 
-        response = self.client.get("/api/users/devices/")
+        response = self.client.get("/api/v1/users/devices/")
 
         self.assertEqual(response.status_code, 401)
 
     def test_user_with_no_registered_devices_gets_empty_list(self):
-        response = self.client.get("/api/users/devices/")
+        response = self.client.get("/api/v1/users/devices/")
 
         self.assertEqual(response.status_code, 200)
         data = response.data["result"][0]["data"]
@@ -468,7 +468,7 @@ class DeviceLogoutAPITests(APITestCase):
             device_name="Android phone",
             device_type="android",
         )
-        self.url = f"/api/users/devices/{self.device.pk}/logout/"
+        self.url = f"/api/v1/users/devices/{self.device.pk}/logout/"
 
     def test_successful_logout_deletes_registered_device(self):
         response = self.client.post(
@@ -504,7 +504,7 @@ class DeviceLogoutAPITests(APITestCase):
 
     def test_logout_of_never_registered_device_returns_success(self):
         response = self.client.post(
-            "/api/users/devices/999999/logout/",
+            "/api/v1/users/devices/999999/logout/",
             {"cleanup_confirmed": True},
             format="json",
         )
@@ -521,7 +521,7 @@ class DeviceLogoutAPITests(APITestCase):
         )
 
         response = self.client.post(
-            f"/api/users/devices/{other_device.pk}/logout/",
+            f"/api/v1/users/devices/{other_device.pk}/logout/",
             {"cleanup_confirmed": True},
             format="json",
         )
@@ -558,7 +558,7 @@ class DeviceLogoutAPITests(APITestCase):
             format="json",
         )
         register_response = self.client.post(
-            "/api/users/devices/register/",
+            "/api/v1/users/devices/register/",
             {
                 "device_identifier": "logout-device-001",
                 "device_name": "Android phone",
