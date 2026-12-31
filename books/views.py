@@ -8,6 +8,7 @@ from books.models import Category
 from books.permissions import IsVilioAdmin
 from books.serializers import CategorySerializer
 from common.error_codes import ErrorCode
+from common.pagination import VilioPagination
 from common.response import error_response, success_response
 
 
@@ -25,11 +26,10 @@ class CategoryListCreateView(APIView):
         if search:
             categories = categories.filter(name__icontains=search)
 
-        serializer = CategorySerializer(categories, many=True)
-        return success_response(
-            "Categories retrieved successfully.",
-            {"items": serializer.data},
-        )
+        paginator = VilioPagination()
+        page = paginator.paginate_queryset(categories, request, view=self)
+        serializer = CategorySerializer(page, many=True)
+        return paginator.get_paginated_response(serializer.data)
 
     def post(self, request):
         serializer = CategorySerializer(data=request.data)
