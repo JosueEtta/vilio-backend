@@ -21,6 +21,7 @@ urlpatterns = [
     path('api/health/', health_check, name='health-check'),
     path('api/auth/', include('users.urls')),
     path('api/users/', include(device_urlpatterns)),
+    path("api/v1/", include("books.urls")),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path(
         'api/docs/',
