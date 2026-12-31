@@ -14,8 +14,11 @@ class CategoryModelTests(TestCase):
     def test_category_names_are_case_insensitively_unique(self):
         Category.objects.create(name="Science Fiction")
 
-        with self.assertRaises(Exception):
-            Category.objects.create(name="science fiction")
+        from django.db import IntegrityError, transaction
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Category.objects.create(name="science fiction")
 
 
 class CategoryAPITests(APITestCase):
